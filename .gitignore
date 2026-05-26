@@ -1,0 +1,35 @@
+# Environment variables (secrets)
+.env
+
+# Database files
+*.db
+*.sqlite3
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+venv/
+.venv/
+
+# Node (if any frontend tooling added later)
+node_modules/
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude Code / OpenAI settings
+.claude/
+.openclaude/
+
+# Data files (large spreadsheets)
+Amazon_Grocery_2026 (1).xlsx

@@ -1,0 +1,99 @@
+ Here's your engineered prompt:
+
+  ---
+  Grocery Price Sweeper & Comparison App — Build Prompt
+
+  Context: Personal-use web app for Porter Ranch, CA (91326). I shop pickup only — no delivery needed. I need to compare
+   grocery prices across stores and find the cheapest basket for a given list.
+
+  Target stores:
+  - Whole Foods (Porter Ranch Town Center, 19340 Rinaldi St)
+  - Walmart (20401 Rinaldi St)
+  - Ralph's (19320 Rinaldi St) — owned by Kroger
+  - Sprouts Farmers Market (19563 Rinaldi St)
+  - Vons (19725 Rinaldi St) — owned by Albertsons
+
+  ---
+  Data sourcing strategy — decide this first, before writing any code
+
+  Evaluate these options in order of reliability and pick the best feasible one:
+
+  1. Kroger API (developer.kroger.com) — official, free tier, covers Ralph's by location ID. Can search products and
+  return current prices. This is your anchor — build around it first.
+  2. Walmart affiliate/open API — limited but exists; fallback to scraping walmart.com product pages if API doesn't
+  return prices for common groceries.
+  3. Albertsons/Vons — Albertsons has an unofficial API used by their app; check if it's usable or scrape vons.com.
+  4. Sprouts & Whole Foods — no public API. Options: (a) scrape product pages, (b) use Playwright headless browser, (c)
+  manual price entry with a "last updated" timestamp. Start with manual entry and note where automation can be plugged
+  in later.
+
+  For scraping: respect robots.txt. These are personal-use requests at low volume. Use rotating user agents and add 1–2s
+   delays between requests. Do not use this at scale.
+
+  ---
+  Core features — build in this order, verify each before moving on
+
+  Phase 1 — Data layer
+  - SQLite database with tables: stores, products, prices (store_id, product_id, price, unit, size, fetched_at)
+  - Product matching: normalize product names (lowercase, strip brand variants) so "Organic Whole Milk 1gal" from Kroger
+   matches "Organic Whole Milk 1 gal" from Walmart
+  - Price fetch script per store — run manually or on cron. Store results in DB with timestamp.
+  - Verify: running the fetch script populates the DB with real prices for at least 10 common items per store.
+
+  Phase 2 — Grocery list engine
+  - Persistent grocery list stored in SQLite: item name, quantity, unit
+  - For each item on the list, query all stores and return: store name, matched product name, price, price-per-unit,
+  last fetched timestamp
+  - Calculate total basket cost per store (sum of cheapest available item at each store, and total if you bought
+  everything at one store)
+  - Flag items not found at a store as "unavailable"
+  - Verify: given a list of 10 items, the app returns a table showing price per item per store and total-per-store cost.
+
+  Phase 3 — UI
+  - Single-page web app, no auth needed (local use)
+  - Left panel: editable grocery list (add/remove items, set quantity)
+  - Main panel: comparison table — rows = items, columns = stores, cells = price (highlighted green = cheapest)
+  - Bottom row: total basket cost per store, bold-highlighted on cheapest store
+  - "Refresh prices" button that triggers fetch scripts
+  - "Add item" search box — search against existing products in DB, or add as new
+  - Pickup link per store: clicking a store name opens the store's pickup/ordering page in a new tab
+  - Keep it functional over pretty. Plain HTML + vanilla JS or minimal React. No heavy CSS frameworks needed.
+
+  Phase 4 — Nice-to-have (only after Phase 1–3 are working)
+  - Price history chart per item (line chart, last 30 days)
+  - "Best route" suggestion: which 2 stores cover the most savings vs. single-store convenience
+  - Export grocery list as text/CSV
+
+  ---
+  Technical stack
+
+  - Backend: Python 3.11+, FastAPI, SQLite (via sqlite3 stdlib or SQLAlchemy core — no ORM overhead needed)
+  - Scraping: httpx for HTTP, playwright for JS-heavy pages, beautifulsoup4 for parsing
+  - Frontend: Served by FastAPI static files. Vanilla JS + HTML table, or minimal React if you prefer. No build
+  toolchain.
+  - Run locally: uvicorn app:app --reload — no Docker, no deployment needed
+
+  ---
+  Constraints & principles
+
+  - Simplicity first. A working comparison table with manually-entered prices beats a broken automated scraper. Build
+  the data model and UI first; automate fetching second.
+  - No speculative features. Don't build user accounts, multi-user support, or cloud sync. This is a localhost personal
+  tool.
+  - Surgical implementation. If a store has no API, stub it with a manual-entry form rather than blocking progress.
+  - Success criteria:
+    a. I can open http://localhost:8000, see my grocery list, and a table with prices from all 5 stores
+    b. I can add a new item and see it populate with prices (or "not found") immediately
+    c. Total cost per store is calculated and the cheapest store is highlighted
+    d. Clicking a store name opens its pickup page
+
+  ---
+  Start here
+
+  1. Confirm which stores have working price APIs/scraping before writing app code
+  2. Set up the SQLite schema and seed it with 5–10 manually entered test prices
+  3. Build the FastAPI routes and HTML table
+  4. Add Kroger API integration for Ralph's (this will be the proof that automation works)
+  5. Then layer in the remaining stores one at a time
+
+  Do not move to the next step until the current one is verified working.

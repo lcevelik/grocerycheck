@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grocery Price Checker — Porter Ranch</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #f0f2f0;
+  color: #222;
+  font-size: 14px;
+}
+
+/* ── header ── */
+header {
+  background: #2d6a4f;
+  color: #fff;
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+header h1 { font-size: 1.1rem; font-weight: 600; }
+header .sub { font-size: 0.8rem; opacity: 0.75; }
+
+/* ── layout ── */
+.layout {
+  display: flex;
+  min-height: calc(100vh - 44px);
+}
+
+/* ── sidebar ── */
+.sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: #fff;
+  border-right: 1px solid #dde;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.sidebar-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #888;
+}
+
+.grocery-list {
+  list-style: none;
+  flex: 1;
+  overflow-y: auto;
+  max-height: calc(100vh - 380px);
+  min-height: 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.grocery-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 4px;
+  background: #f6f7f6;
+}
+.grocery-list .gl-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grocery-list .gl-qty  { font-size: 0.78rem; color: #777; white-space: nowrap; }
+.grocery-list button   { border: none; background: none; color: #bbb; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 2px; }
+.grocery-list button:hover { color: #c0392b; }
+.gl-empty { color: #aaa; font-size: 0.85rem; padding: 6px 0; }
+
+/* ── add-item form ── */
+.add-form { display: flex; flex-direction: column; gap: 5px; }
+.add-form input {
+  padding: 5px 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  width: 100%;
+  outline-color: #2d6a4f;
+}
+.add-form .row { display: flex; gap: 5px; }
+.add-form .row input:first-child { width: 64px; flex-shrink: 0; }
+.add-form .row input:last-child  { flex: 1; }
+
+/* ── buttons ── */
+.btn {
+  padding: 5px 10px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.btn-primary   { background: #2d6a4f; color: #fff; }
+.btn-primary:hover { background: #1b4332; }
+.btn-ghost     { background: #eef0ee; color: #444; }
+.btn-ghost:hover { background: #dde0dd; }
+.btn:disabled  { opacity: 0.5; cursor: default; }
+
+/* ── status messages ── */
+.status { font-size: 0.8rem; border-radius: 4px; padding: 5px 8px; display: none; }
+.status.info    { background: #d1ecf1; color: #0c5460; display: block; }
+.status.success { background: #d4edda; color: #155724; display: block; }
+.status.error   { background: #f8d7da; color: #721c24; display: block; }
+
+/* ── progress bar ── */
+.progress-bar {
+  height: 6px;
+  background: #e0e0e0;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: #2d6a4f;
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+.progress-text {
+  font-size: 0.7rem;
+  color: #888;
+  margin-top: 2px;
+  text-align: center;
+}
+
+/* ── search bar ── */
+.search-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.search-bar input {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  outline-color: #2d6a4f;
+}
+.search-bar .btn { padding: 7px 14px; }
+
+/* ── category tabs ── */
+.category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.cat-tab {
+  padding: 4px 10px;
+  border: 1px solid #ccc;
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #555;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.cat-tab:hover { background: #e8f5ee; border-color: #2d6a4f; color: #2d6a4f; }
+.cat-tab.active { background: #2d6a4f; color: #fff; border-color: #2d6a4f; }
+.cat-tab .cat-count {
+  font-size: 0.65rem;
+  opacity: 0.7;
+  margin-left: 2px;
+}
+
+/* ── main panel ── */
+.main { flex: 1; padding: 1.25rem; overflow-x: auto; display: flex; flex-direction: column; gap: 1.25rem; }
+
+/* ── comparison table ── */
+.table-wrap { overflow-x: auto; }
+
+table {
+  width: auto;
+  border-collapse: collapse;
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0,0,0,.1);
+  white-space: nowrap;
+}
+
+thead th {
+  background: #2d6a4f;
+  color: #fff;
+  padding: 6px 8px;
+  text-align: left;
+  font-weight: 600;
+}
+thead th a { color: #fff; text-decoration: none; }
+thead th a:hover { text-decoration: underline; }
+
+tbody td, tfoot td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #eee;
+  vertical-align: middle;
+}
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: #f9faf9; }
+
+.item-col { font-weight: 500; min-width: 65px; white-space: normal; word-break: break-word; }
+.qty-note  { font-weight: 400; color: #888; font-size: 0.8rem; }
+
+.price-cell { text-align: center; min-width: 55px; }
+.price-cell .amount { font-weight: 600; display: block; }
+.price-cell .na     { color: #bbb; }
+
+td.cheapest           { background: #e8f5ee !important; }
+td.cheapest .amount   { color: #155724; }
+
+tfoot td              { font-weight: 700; background: #f4f5f4; border-top: 2px solid #ddd; }
+tfoot td.cheapest     { background: #c3e6cb !important; }
+tfoot td.cheapest .amount { color: #0d3320; }
+.missing              { font-size: 0.72rem; color: #e67e22; display: block; font-weight: 400; }
+
+.empty-state { color: #999; padding: 2rem; text-align: center; }
+
+/* ── store toggles ── */
+.store-toggle { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; cursor: pointer; padding: 2px 0; }
+.store-toggle input { accent-color: #2d6a4f; cursor: pointer; }
+
+/* ── csv import ── */
+.csv-label { font-size: 0.7rem; color: #2d6a4f; font-weight: 600; cursor: pointer; background: none; border: none; padding: 0; }
+.csv-label:hover { text-decoration: underline; }
+
+/* ── manual price form ── */
+.price-form {
+  background: #fff;
+  border-radius: 8px;
+  padding: 1rem;
+  box-shadow: 0 1px 4px rgba(0,0,0,.1);
+}
+.price-form h3 { font-size: 0.85rem; font-weight: 700; margin-bottom: 0.6rem; color: #444; }
+.pf-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.pf-row > div { display: flex; flex-direction: column; gap: 3px; }
+.pf-row label { font-size: 0.72rem; color: #888; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.pf-row input, .pf-row select {
+  padding: 5px 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  outline-color: #2d6a4f;
+}
+.pf-store  { min-width: 110px; }
+.pf-name   { min-width: 200px; flex: 1; }
+.pf-price  { width: 80px; }
+.pf-size   { width: 90px; }
+.pf-unit   { width: 80px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Grocery Price Checker</h1>
+  <span class="sub">Porter Ranch, CA 91326</span>
+</header>
+
+<div class="layout">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <span class="sidebar-label">My Grocery List</span>
+      <div style="display:flex;gap:8px;">
+        <button class="csv-label" onclick="document.getElementById('xlsFile').click()">Import XLS</button>
+        <button class="csv-label" style="color:#c0392b;" onclick="clearList()">Clear All</button>
+      </div>
+    </div>
+    <input type="file" id="xlsFile" accept=".xlsx,.xls,.csv" style="display:none">
+
+    <ul class="grocery-list" id="groceryList">
+      <li class="gl-empty">Loading…</li>
+    </ul>
+
+    <div class="add-form">
+      <input type="text" id="addName" placeholder="Item name (e.g. Organic Whole Milk)"
+             list="productSuggestions" autocomplete="off">
+      <datalist id="productSuggestions"></datalist>
+      <div class="row">
+        <input type="number" id="addQty" value="1" min="0.1" step="0.1" placeholder="Qty">
+        <input type="text" id="addUnit" placeholder="Unit (e.g. gal, lb)">
+      </div>
+      <button class="btn btn-primary" onclick="addItem()">+ Add to List</button>
+    </div>
+
+    <div id="sidebarStatus" class="status"></div>
+
+    <div>
+      <span class="sidebar-label">Stores</span>
+      <div id="storeToggles" style="display:flex;flex-direction:column;gap:2px;margin-top:5px;"></div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:5px; margin-top:auto;">
+      <button class="btn btn-primary" onclick="refreshAll()" id="btnAll">
+        Refresh All Prices
+      </button>
+      <button class="btn btn-ghost" onclick="refreshKroger()" id="btnKroger">
+        Ralph's only (Kroger API)
+      </button>
+      <button class="btn btn-ghost" onclick="fullScrape()" id="btnFullScrape">
+        Full WF Scrape (no limit)
+      </button>
+      <div id="scrapeProgress" style="display:none;">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="progress-text" id="progressText">0 / 0</div>
+      </div>
+      <div id="scrapeInfo" style="font-size:0.72rem;color:#888;line-height:1.5;margin-top:2px;"></div>
+    </div>
+  </aside>
+
+  <!-- ── Main ── -->
+  <main class="main">
+    <div id="mainStatus" class="status"></div>
+
+    <!-- Search bar -->
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Search items…" autocomplete="off">
+      <button class="btn btn-primary" onclick="doSearch()">Search</button>
+      <button class="btn btn-ghost" onclick="clearSearch()">Clear</button>
+    </div>
+
+    <!-- Category tabs -->
+    <div class="category-tabs" id="categoryTabs"></div>
+
+    <div class="table-wrap">
+      <div id="tableContainer">
+        <p class="empty-state">Loading…</p>
+      </div>
+    </div>
+
+    <!-- Manual price entry -->
+    <div class="price-form">
+      <h3>Enter Price Manually</h3>
+      <div class="pf-row">
+        <div class="pf-store">
+          <label>Store</label>
+          <select id="pfStore"></select>
+        </div>
+        <div class="pf-name">
+          <label>Grocery Item</label>
+          <select id="pfItem" style="min-width:200px;flex:1;"></select>
+        </div>
+        <div class="pf-price">
+          <label>Price ($)</label>
+          <input type="number" id="pfPrice" placeholder="0.00" step="0.01" min="0">
+        </div>
+        <div class="pf-size">
+          <label>Size</label>
+          <input type="text" id="pfSize" placeholder="e.g. 1 gal">
+        </div>
+        <div class="pf-unit">
+          <label>Sold by</label>
+          <input type="text" id="pfUnit" placeholder="e.g. each, lb">
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="addManualPrice()">Save Price</button>
+      <div id="pfStatus" class="status" style="margin-top:6px;"></div>
+    </div>
+
+  </main>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
